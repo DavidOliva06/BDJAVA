@@ -1,0 +1,20 @@
+# Compilados
+out/
+*.class
+
+# Archivo de conexión real (contiene credenciales)
+src/eatngo/conexion/ConexionDB.java
+
+# Logs de compilación
+errores.txt
+
+# IntelliJ / VS Code / NetBeans
+.idea/
+*.iml
+.vscode/
+nbproject/
+build/
+
+# Windows
+Thumbs.db
+Desktop.ini
