@@ -24,8 +24,13 @@ public class VentanaAlmacen extends JFrame {
 
     private void initUI() {
         setLayout(new BorderLayout(5,5));
-        JPanel pForm=new JPanel(new GridBagLayout()); pForm.setBorder(new TitledBorder("Registro de Almacen"));
-        GridBagConstraints g=new GridBagConstraints(); g.insets=new Insets(4,10,4,10); g.anchor=GridBagConstraints.WEST;
+
+        JPanel pForm=new JPanel(new GridBagLayout()); 
+        pForm.setBorder(new TitledBorder("Registro de Almacen"));
+
+        GridBagConstraints g=new GridBagConstraints();
+        g.insets=new Insets(4,10,4,10);
+        g.anchor=GridBagConstraints.WEST;
         g.gridx=0;g.gridy=0; pForm.add(new JLabel("Codigo:"),g); txtCod=new JTextField(8); txtCod.setEditable(false); txtCod.setBackground(new Color(220,220,220)); g.gridx=1; pForm.add(txtCod,g);
         g.gridx=0;g.gridy=1; pForm.add(new JLabel("Franquicia:"),g); cmbFra=new JComboBox<>(); cmbFra.setPreferredSize(new Dimension(300,25)); g.gridx=1; pForm.add(cmbFra,g);
         g.gridx=0;g.gridy=2; pForm.add(new JLabel("Nombre Almacen:"),g); txtNom=new JTextField(28); g.gridx=1; pForm.add(txtNom,g);

@@ -37,12 +37,11 @@ public class ReporteDAO {
         try (Connection con = ConexionDB.getConnection();
              CallableStatement cs = con.prepareCall(sql)) {
             
-            cs.setTimestamp(1, inicio); // Parámetro IN 1
-            cs.setTimestamp(2, fin);    // Parámetro IN 2
-            cs.registerOutParameter(3, java.sql.Types.NUMERIC); // Parámetro OUT 3 (Definido en Postgres)
+            cs.setTimestamp(1, inicio); 
+            cs.setTimestamp(2, fin);    
+            cs.registerOutParameter(3, java.sql.Types.NUMERIC); 
             
-            cs.execute(); // Ejecuta la subrutina en el servidor
-            // si el servidor devuelve un valor, extraerlo limpiamente
+            cs.execute(); 
             java.math.BigDecimal BDtotal = cs.getBigDecimal(3);
             if (BDtotal != null) {
                 total = BDtotal.doubleValue();

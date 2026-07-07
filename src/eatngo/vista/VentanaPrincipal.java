@@ -3,93 +3,105 @@ package eatngo.vista;
 import javax.swing.*;
 import java.awt.*;
 
+/**
+ * Ventana principal (shell) del sistema EAT 'N GO.
+ * En vez de una grilla de botones por tabla de BD, presenta una barra de menú
+ * organizada por MÓDULOS DE NEGOCIO y una pantalla de inicio tipo dashboard.
+ * Los mantenimientos CRUD se abren desde los menús; el dashboard concentra
+ * indicadores y accesos a procesos.
+ */
 public class VentanaPrincipal extends JFrame {
 
     public VentanaPrincipal() {
-        setTitle("EAT 'N GO - COMIDAS A DOMICILIO");
+        setTitle("EAT 'N GO - Sistema de Gestión");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(580, 520);
+        setSize(900, 560);
         setLocationRelativeTo(null);
-        setResizable(false);
-        initUI();
+        setJMenuBar(crearBarraMenu());
+        add(new PanelInicio(), BorderLayout.CENTER);
         setVisible(true);
     }
 
-    private void initUI() {
-        setLayout(new BorderLayout(5, 5));
+    private JMenuBar crearBarraMenu() {
+        JMenuBar barra = new JMenuBar();
 
-        JLabel lblTitulo = new JLabel("EAT 'N GO - Sistema de Gestión", SwingConstants.CENTER);
-        lblTitulo.setFont(new Font("Arial", Font.BOLD, 16));
-        lblTitulo.setBorder(BorderFactory.createEmptyBorder(12, 0, 8, 0));
-        add(lblTitulo, BorderLayout.NORTH);
+        // --- Ventas y Pedidos ---
+        JMenu mVentas = new JMenu("Ventas");
+        mVentas.add(item("Gestión de Pedidos",    () -> new VentanaGestionPedido()));
+        mVentas.add(item("Ingredientes de Pedido",() -> new VentanaPedidoDetIngrediente()));
 
-        JPanel pCentro = new JPanel(new GridLayout(1, 3, 6, 6));
-        pCentro.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+        // --- Logística y Reparto ---
+        JMenu mLog = new JMenu("Logística");
+        mLog.add(item("Repartidores", () -> new VentanaRepartidor()));
+        mLog.add(item("Scooters",     () -> new VentanaScooter()));
+        mLog.add(item("Turnos",       () -> new VentanaTurnoRepartidor()));
+        mLog.add(item("Repartos",     () -> new VentanaReparto()));
+        mLog.add(item("Repostajes",   () -> new VentanaRepostaje()));
 
-        // Columna GZZ_ - Catálogos
-        JPanel pGzz = new JPanel(new GridLayout(0, 1, 4, 4));
-        pGzz.setBorder(BorderFactory.createTitledBorder("Catálogos (GZZ)"));
-        pGzz.add(boton("Tipo Artículo", () -> new VentanaTipoArticulo()));
-        pGzz.add(boton("Tamaño", () -> new VentanaTamano()));
-        pGzz.add(boton("Canal Pedido", () -> new VentanaCanalPedido()));
-        pGzz.add(boton("Modalidad Pedido", () -> new VentanaModalidadPedido()));
-        pGzz.add(boton("Estado Pedido", () -> new VentanaEstadoPedido()));
-        pGzz.add(boton("Tipo Mov. Stock", () -> new VentanaTipoMovimientoStock()));
-        pGzz.add(boton("Tipo Regla Obsequio", () -> new VentanaTipoReglaObsequio()));
+        // --- Almacén e Inventario ---
+        JMenu mAlm = new JMenu("Almacén");
+        mAlm.add(item("Almacenes",           () -> new VentanaAlmacen()));
+        mAlm.add(item("Stock",               () -> new VentanaStock()));
+        mAlm.add(item("Movimientos de Stock",() -> new VentanaMovimientoStock()));
 
-        // Columna V1M_ - Maestros
-        JPanel pV1m = new JPanel(new GridLayout(0, 1, 4, 4));
-        pV1m.setBorder(BorderFactory.createTitledBorder("Maestros (V1M)"));
-        pV1m.add(boton("Franquicia", () -> new VentanaFranquicia()));
-        pV1m.add(boton("Almacen", () -> new VentanaAlmacen()));
-        pV1m.add(boton("Cliente", () -> new VentanaCliente()));
-        pV1m.add(boton("Ingrediente", () -> new VentanaIngrediente()));
-        pV1m.add(boton("Artículo", () -> new VentanaArticulo()));
-        pV1m.add(boton("Repartidor", () -> new VentanaRepartidor()));
-        pV1m.add(boton("Scooter", () -> new VentanaScooter()));
-        pV1m.add(boton("Obsequio", () -> new VentanaObsequio()));
+        // --- Productos y Recetas ---
+        JMenu mProd = new JMenu("Productos");
+        mProd.add(item("Artículos",         () -> new VentanaArticulo()));
+        mProd.add(item("Ingredientes",      () -> new VentanaIngrediente()));
+        mProd.add(item("Recetas (Art-Ing)", () -> new VentanaArticuloIngrediente()));
+        mProd.add(item("Obsequios",         () -> new VentanaObsequio()));
 
-        // Columna V1T_ - Transacciones
-        JPanel pV1t = new JPanel(new GridLayout(0, 1, 4, 4));
-        pV1t.setBorder(BorderFactory.createTitledBorder("Transacciones (V1T)"));
-        pV1t.add(boton("Artículo-Ingrediente", () -> new VentanaArticuloIngrediente()));
-        pV1t.add(boton("Stock", () -> new VentanaStock()));
-        pV1t.add(boton("Movimiento Stock", () -> new VentanaMovimientoStock()));
-        pV1t.add(boton("Turno Repartidor", () -> new VentanaTurnoRepartidor()));
-        pV1t.add(boton("Repostaje", () -> new VentanaRepostaje()));
-        pV1t.add(boton("Pedido Cabecera", () -> new VentanaPedidoCab()));
-        pV1t.add(boton("Pedido Detalle", () -> new VentanaPedidoDet()));
-        pV1t.add(boton("Ped. Det. Ingrediente", () -> new VentanaPedidoDetIngrediente()));
-        pV1t.add(boton("Reparto", () -> new VentanaReparto()));
-        pV1t.add(boton("Regla Obsequio", () -> new VentanaReglaObsequio()));
-        pV1t.add(boton("Obsequio Cliente", () -> new VentanaObsequioCliente()));
+        // --- Clientes y Fidelización ---
+        JMenu mCli = new JMenu("Clientes");
+        mCli.add(item("Clientes",            () -> new VentanaCliente()));
+        mCli.add(item("Reglas de Obsequio",  () -> new VentanaReglaObsequio()));
+        mCli.add(item("Obsequios a Cliente", () -> new VentanaObsequioCliente()));
 
-        pCentro.add(pGzz);
-        pCentro.add(pV1m);
-        pCentro.add(pV1t);
-        add(pCentro, BorderLayout.CENTER);
+        // --- Analítica ---
+        JMenu mAna = new JMenu("Analítica");
+        mAna.add(item("Dashboard Analítico", () -> new FrmReportesDashboard().setVisible(true)));
+        mAna.add(item("Backend Lab 8",       () -> new FrmLab8Backend().setVisible(true)));
 
-        // Panel Sur - Botones Globales de Control
-        JPanel pSur = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 0));
-        pSur.setBorder(BorderFactory.createEmptyBorder(4, 0, 8, 0));
+        // --- Configuración / Mantenimientos ---
+        JMenu mConf = new JMenu("Configuración");
+        mConf.add(item("Franquicias", () -> new VentanaFranquicia()));
+        mConf.addSeparator();
+        mConf.add(item("Tipo Artículo",       () -> new VentanaTipoArticulo()));
+        mConf.add(item("Tamaño",              () -> new VentanaTamano()));
+        mConf.add(item("Canal Pedido",        () -> new VentanaCanalPedido()));
+        mConf.add(item("Modalidad Pedido",    () -> new VentanaModalidadPedido()));
+        mConf.add(item("Estado Pedido",       () -> new VentanaEstadoPedido()));
+        mConf.add(item("Tipo Mov. Stock",     () -> new VentanaTipoMovimientoStock()));
+        mConf.add(item("Tipo Regla Obsequio", () -> new VentanaTipoReglaObsequio()));
 
-        JButton btnReportes = new JButton("Dashboard Analítico (Lab 8)");
-        btnReportes.setFont(new Font("Arial", Font.BOLD, 12));
-        btnReportes.setForeground(new Color(9, 132, 227)); // Texto en azul destacado
-        btnReportes.setFocusPainted(false); // Quita el cuadro de foco feo
-        btnReportes.addActionListener(e -> new FrmReportesDashboard().setVisible(true));
-        
-        JButton btnSalir = new JButton("Salir del Sistema");
-        btnSalir.addActionListener(e -> System.exit(0));
+        // --- Sistema ---
+        JMenu mSis = new JMenu("Sistema");
+        mSis.add(item("Ir al Inicio", this::irAInicio));
+        mSis.addSeparator();
+        mSis.add(item("Salir", () -> System.exit(0)));
 
-        pSur.add(btnReportes);
-        pSur.add(btnSalir);
-        add(pSur, BorderLayout.SOUTH);
+        barra.add(mVentas);
+        barra.add(mLog);
+        barra.add(mAlm);
+        barra.add(mProd);
+        barra.add(mCli);
+        barra.add(mAna);
+        barra.add(mConf);
+        barra.add(mSis);
+        return barra;
     }
 
-    private JButton boton(String texto, Runnable accion) {
-        JButton b = new JButton(texto);
-        b.addActionListener(e -> accion.run());
-        return b;
+    /** Recarga el dashboard en el centro (útil tras navegar por los menús). */
+    private void irAInicio() {
+        getContentPane().removeAll();
+        add(new PanelInicio(), BorderLayout.CENTER);
+        revalidate();
+        repaint();
+    }
+
+    private JMenuItem item(String texto, Runnable accion) {
+        JMenuItem mi = new JMenuItem(texto);
+        mi.addActionListener(e -> accion.run());
+        return mi;
     }
 }
