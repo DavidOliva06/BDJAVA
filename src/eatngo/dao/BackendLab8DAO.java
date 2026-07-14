@@ -74,13 +74,115 @@ public class BackendLab8DAO {
         return new ResultadoTabla(columnas, filas);
     }
 
+    // ===================== REPORTES / INFORMES =====================
+    // 2 sobre tablas REFERENCIALES (GZZ) + 2 sobre tablas FUNDAMENTALES.
+
+    /** Reporte 1 (referencial): estados de pedido con su nivel de uso. */
+    public ResultadoTabla reporteEstadosPedido() {
+        return consultarVista(
+            "SELECT estpedcod AS \"Código\", estpeddes AS \"Estado\", " +
+            "estreg AS \"Est.\", pedidos_en_estado AS \"N° Pedidos\" " +
+            "FROM vw_ref_estados_pedido");
+    }
+
+    /** Reporte 2 (referencial, distinto esquema): canales con recaudación. */
+    public ResultadoTabla reporteCanalesPedido() {
+        return consultarVista(
+            "SELECT canpedcod AS \"Código\", canpeddes AS \"Canal\", " +
+            "total_pedidos AS \"Pedidos\", recaudacion AS \"Recaudación\", " +
+            "ROUND(ticket_promedio,2) AS \"Ticket Prom.\" " +
+            "FROM vw_ref_canales_pedido");
+    }
+
+    /** Reporte 3 (fundamental): directorio de clientes. */
+    public ResultadoTabla reporteClientes() {
+        return consultarVista(
+            "SELECT clicod AS \"Código\", clidoc AS \"Documento\", " +
+            "clinom AS \"Nombres\", cliape AS \"Apellidos\", " +
+            "clitel AS \"Teléfono\", clidir AS \"Dirección\", estreg AS \"Est.\" " +
+            "FROM vw_fund_clientes");
+    }
+
+    /** Reporte 4 (fundamental + tablas referenciadas): consolidado de pedidos. */
+    public ResultadoTabla reporteConsolidadoPedidos() {
+        return obtenerConsolidadoPedidos();
+    }
+
+    // ========================= CONSULTAS ===========================
+    // 2 sobre tablas REFERENCIALES (GZZ) + 2 sobre tablas FUNDAMENTALES.
+    // Cada consulta admite un filtro de texto (interfaz de búsqueda).
+
+    /** Consulta 1 (referencial): tipos de artículo por descripción. */
+    public ResultadoTabla consultaTipoArticulo(String filtro) {
+        return consultarConFiltro(
+            "SELECT tipartcod AS \"Código\", tipartdes AS \"Descripción\", estreg AS \"Est.\" " +
+            "FROM \"GZZ_TIPO_ARTICULO\" WHERE UPPER(tipartdes) LIKE UPPER(?) ORDER BY tipartcod",
+            filtro);
+    }
+
+    /** Consulta 2 (referencial, distinta interfaz): modalidades de pedido. */
+    public ResultadoTabla consultaModalidadPedido(String filtro) {
+        return consultarConFiltro(
+            "SELECT modpedcod AS \"Código\", modpeddes AS \"Modalidad\", estreg AS \"Est.\" " +
+            "FROM \"GZZ_MODALIDAD_PEDIDO\" WHERE UPPER(modpeddes) LIKE UPPER(?) ORDER BY modpedcod",
+            filtro);
+    }
+
+    /** Consulta 3 (fundamental): artículos por nombre (con su tipo). */
+    public ResultadoTabla consultaArticulo(String filtro) {
+        return consultarConFiltro(
+            "SELECT a.artcod AS \"Código\", a.artnom AS \"Artículo\", " +
+            "t.tipartdes AS \"Tipo\", a.artprebas AS \"Precio\", a.estreg AS \"Est.\" " +
+            "FROM \"V1M_ARTICULO\" a JOIN \"GZZ_TIPO_ARTICULO\" t ON a.tipartcod=t.tipartcod " +
+            "WHERE UPPER(a.artnom) LIKE UPPER(?) ORDER BY a.artcod",
+            filtro);
+    }
+
+    /** Consulta 4 (fundamental + referenciadas): pedidos de un cliente. */
+    public ResultadoTabla consultaClientePedidos(String filtro) {
+        return consultarConFiltro(
+            "SELECT clicod AS \"Cliente\", cliente AS \"Nombre\", clidoc AS \"Documento\", " +
+            "pedcod AS \"Pedido\", canal AS \"Canal\", modalidad AS \"Modalidad\", " +
+            "estado AS \"Estado\", pedfec AS \"Fecha\", pedtot AS \"Total\" " +
+            "FROM vw_fund_cliente_pedidos WHERE UPPER(cliente) LIKE UPPER(?) OR UPPER(clidoc) LIKE UPPER(?) " +
+            "ORDER BY clicod, pedcod",
+            filtro);
+    }
+
+    /** Ejecuta un SELECT con uno o dos parámetros de filtro de texto (ILIKE). */
+    private ResultadoTabla consultarConFiltro(String sql, String filtro) {
+        List<Object[]> filas = new ArrayList<>();
+        String[] columnas = new String[0];
+        String patron = "%" + (filtro == null ? "" : filtro.trim()) + "%";
+        int params = (sql.length() - sql.replace("?", "").length()); // n° de '?'
+        try (Connection con = ConexionDB.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            for (int i = 1; i <= params; i++) ps.setString(i, patron);
+            try (ResultSet rs = ps.executeQuery()) {
+                ResultSetMetaData md = rs.getMetaData();
+                int n = md.getColumnCount();
+                columnas = new String[n];
+                for (int i = 0; i < n; i++) columnas[i] = md.getColumnLabel(i + 1);
+                while (rs.next()) {
+                    Object[] fila = new Object[n];
+                    for (int i = 0; i < n; i++) fila[i] = rs.getObject(i + 1);
+                    filas.add(fila);
+                }
+            }
+        } catch (SQLException e) {
+            System.out.println("Error en consulta: " + e.getMessage());
+        }
+        return new ResultadoTabla(columnas, filas);
+    }
+
     // ======================= PROCEDIMIENTOS ========================
 
     /** Procedimiento 1: pa_generar_reporte_ventas (parámetro OUT NUMERIC). */
     public double calcularVentasPorRango(Timestamp inicio, Timestamp fin) {
         double total = 0.0;
         try (Connection con = ConexionDB.getConnection();
-             CallableStatement cs = con.prepareCall("CALL pa_generar_reporte_ventas(?, ?, ?)")) {
+             CallableStatement cs = con.prepareCall("{ call pa_generar_reporte_ventas(?, ?, ?) }")) {
             cs.setTimestamp(1, inicio);
             cs.setTimestamp(2, fin);
             cs.registerOutParameter(3, Types.NUMERIC);
@@ -97,9 +199,10 @@ public class BackendLab8DAO {
     public List<String> auditarCanales() {
         List<String> avisos = new ArrayList<>();
         try (Connection con = ConexionDB.getConnection();
-             CallableStatement cs = con.prepareCall("CALL pa_auditar_canales_venta()")) {
+             CallableStatement cs = con.prepareCall("{ call pa_auditar_canales_venta() }")) {
+            habilitarSalida(con);
             cs.execute();
-            recolectarAvisos(cs.getWarnings(), avisos);
+            recolectarSalida(con, avisos);
             if (avisos.isEmpty()) avisos.add("El procedimiento se ejecutó (sin canales con ventas).");
         } catch (SQLException e) {
             avisos.add("ERROR: " + e.getMessage());
@@ -113,18 +216,37 @@ public class BackendLab8DAO {
      */
     public String procesarCierreCaja(int fraId) {
         try (Connection con = ConexionDB.getConnection();
-             CallableStatement cs = con.prepareCall("CALL pa_procesar_cierres_caja(?)")) {
+             CallableStatement cs = con.prepareCall("{ call pa_procesar_cierres_caja(?) }")) {
+            habilitarSalida(con);
             cs.setInt(1, fraId);
             cs.execute();
             List<String> avisos = new ArrayList<>();
-            recolectarAvisos(cs.getWarnings(), avisos);
+            recolectarSalida(con, avisos);
             return avisos.isEmpty()
                 ? "Cierre procesado para la franquicia " + fraId + "."
                 : String.join("\n", avisos);
         } catch (SQLException e) {
-            // La EXCEPTION de PL/pgSQL viaja como SQLException con el mensaje RAISE.
+            // La EXCEPTION de PL/SQL (RAISE_APPLICATION_ERROR) viaja como SQLException.
             return "EXCEPCIÓN: " + e.getMessage();
         }
+    }
+
+    /**
+     * Procedimiento 4 (estilo PA_Muestra): pa_tablero_operativo. Ejecuta varias
+     * vistas/consultas y emite un informe consolidado por NOTICE (sin DML).
+     */
+    public List<String> ejecutarTableroOperativo() {
+        List<String> avisos = new ArrayList<>();
+        try (Connection con = ConexionDB.getConnection();
+             CallableStatement cs = con.prepareCall("{ call pa_tablero_operativo() }")) {
+            habilitarSalida(con);
+            cs.execute();
+            recolectarSalida(con, avisos);
+            if (avisos.isEmpty()) avisos.add("El procedimiento se ejecutó (sin avisos).");
+        } catch (SQLException e) {
+            avisos.add("ERROR: " + e.getMessage());
+        }
+        return avisos;
     }
 
     // ============================ TRIGGERS =========================
@@ -138,11 +260,12 @@ public class BackendLab8DAO {
         String sql = "INSERT INTO \"V1M_CLIENTE\"(CliDoc,CliNom,CliApe,CliTel,CliDir,EstReg) VALUES(?,?,?,?,?,'A')";
         try (Connection con = ConexionDB.getConnection();
              PreparedStatement p = con.prepareStatement(sql)) {
+            habilitarSalida(con);
             p.setString(1, doc); p.setString(2, nom); p.setString(3, ape);
             p.setString(4, tel); p.setString(5, dir);
             p.executeUpdate();
-            recolectarAvisos(p.getWarnings(), avisos);
-            if (avisos.isEmpty()) avisos.add("Cliente insertado (el trigger no emitió NOTICE).");
+            recolectarSalida(con, avisos);
+            if (avisos.isEmpty()) avisos.add("Cliente insertado (el trigger no emitió aviso).");
         } catch (SQLException e) {
             avisos.add("ERROR: " + e.getMessage());
         }
@@ -159,10 +282,11 @@ public class BackendLab8DAO {
                      "VALUES(?,CURRENT_TIMESTAMP,0,?,0,'DEMO','A')";
         try (Connection con = ConexionDB.getConnection();
              PreparedStatement p = con.prepareStatement(sql)) {
+            habilitarSalida(con);
             p.setInt(1, scoCod);
             p.setBigDecimal(2, java.math.BigDecimal.valueOf(cantidad));
             p.executeUpdate();
-            recolectarAvisos(p.getWarnings(), avisos);
+            recolectarSalida(con, avisos);
             if (avisos.isEmpty())
                 avisos.add("Repostaje registrado con normalidad (carga <= 15.00, sin advertencia).");
         } catch (SQLException e) {
@@ -172,50 +296,60 @@ public class BackendLab8DAO {
     }
 
     /**
-     * Trigger 3 (trg_flujo_pedido_logistica): AFTER UPDATE sobre V1T_PEDIDO_CAB.
-     * Al mover el estado a 3 (En reparto) inserta automáticamente en V1T_REPARTO.
-     * Devuelve un resumen del efecto observado.
+     * Trigger 3 (trg_validar_transicion_pedido): BEFORE UPDATE sobre V1T_PEDIDO_CAB.
+     * Valida la transición del flujo de estados (1->2->3->4, cancelación ->5) SIN
+     * insertar / modificar / eliminar ninguna otra tabla:
+     *   - transición válida  -> el trigger emite un NOTICE (aquí capturado).
+     *   - transición inválida -> el trigger lanza EXCEPTION y bloquea el cambio.
      */
-    public String demoTriggerLogistica(int pedCod) {
-        try (Connection con = ConexionDB.getConnection()) {
-            // Estado del reparto ANTES del disparo
-            boolean repartoAntes = existeReparto(con, pedCod);
-
-            try (PreparedStatement p = con.prepareStatement(
-                    "UPDATE \"V1T_PEDIDO_CAB\" SET EstPedCod=3 WHERE PedCod=?")) {
-                p.setInt(1, pedCod);
-                int filas = p.executeUpdate();
-                if (filas == 0) return "No existe el pedido " + pedCod + ".";
-            }
-
-            boolean repartoDespues = existeReparto(con, pedCod);
-            if (!repartoAntes && repartoDespues)
-                return "Pedido " + pedCod + " -> estado 'En reparto'. "
-                     + "El trigger creó AUTOMÁTICAMENTE el registro en V1T_REPARTO.";
-            if (repartoDespues)
-                return "Pedido " + pedCod + " actualizado. Ya existía un reparto asociado (sin duplicar).";
-            return "Pedido " + pedCod + " actualizado, pero no hay turnos de repartidor activos "
-                 + "para generar el reparto.";
+    public String demoValidarTransicion(int pedCod, int nuevoEstado) {
+        List<String> avisos = new ArrayList<>();
+        try (Connection con = ConexionDB.getConnection();
+             PreparedStatement p = con.prepareStatement(
+                 "UPDATE \"V1T_PEDIDO_CAB\" SET EstPedCod=? WHERE PedCod=?")) {
+            habilitarSalida(con);
+            p.setInt(1, nuevoEstado);
+            p.setInt(2, pedCod);
+            int filas = p.executeUpdate();
+            if (filas == 0) return "No existe el pedido " + pedCod + ".";
+            recolectarSalida(con, avisos);
+            return avisos.isEmpty()
+                ? "Pedido " + pedCod + " actualizado (el estado no cambió, sin transición)."
+                : String.join("\n", avisos);
         } catch (SQLException e) {
-            return "ERROR: " + e.getMessage();
-        }
-    }
-
-    private boolean existeReparto(Connection con, int pedCod) throws SQLException {
-        try (PreparedStatement p = con.prepareStatement(
-                "SELECT 1 FROM \"V1T_REPARTO\" WHERE PedCod=?")) {
-            p.setInt(1, pedCod);
-            try (ResultSet rs = p.executeQuery()) { return rs.next(); }
+            // La EXCEPTION del trigger (transición inválida) llega como SQLException.
+            return "TRANSICIÓN RECHAZADA por el trigger -> " + e.getMessage();
         }
     }
 
     // ============================ UTIL =============================
 
-    /** Recorre la cadena de SQLWarning (mensajes RAISE NOTICE) y los acumula. */
-    private void recolectarAvisos(SQLWarning w, List<String> destino) {
-        while (w != null) {
-            destino.add(w.getMessage());
-            w = w.getNextWarning();
+    /** Activa el buffer DBMS_OUTPUT en la conexión (antes de ejecutar). */
+    private void habilitarSalida(Connection con) throws SQLException {
+        try (CallableStatement cs = con.prepareCall("begin dbms_output.enable(null); end;")) {
+            cs.execute();
+        }
+    }
+
+    /**
+     * Lee las líneas emitidas por DBMS_OUTPUT.PUT_LINE (equivalente Oracle de los
+     * RAISE NOTICE de PostgreSQL) desde la misma conexión y las acumula.
+     */
+    private void recolectarSalida(Connection con, List<String> destino) {
+        try (CallableStatement cs = con.prepareCall("begin dbms_output.get_line(?, ?); end;")) {
+            cs.registerOutParameter(1, Types.VARCHAR);
+            cs.registerOutParameter(2, Types.INTEGER);
+            int status;
+            do {
+                cs.execute();
+                status = cs.getInt(2);              // 0 = hay línea; 1 = no hay más
+                if (status == 0) {
+                    String linea = cs.getString(1);
+                    if (linea != null) destino.add(linea);
+                }
+            } while (status == 0);
+        } catch (SQLException e) {
+            // Si DBMS_OUTPUT no está disponible, se ignora (no rompe la operación).
         }
     }
 }

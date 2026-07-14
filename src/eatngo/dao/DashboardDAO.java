@@ -28,13 +28,13 @@ public class DashboardDAO {
 
     public double ventasDeHoy() {
         String sql = "SELECT COALESCE(SUM(PedTot),0) FROM \"V1T_PEDIDO_CAB\" " +
-                     "WHERE PedFec::date = CURRENT_DATE AND EstReg='A'";
+                     "WHERE TRUNC(PedFec) = TRUNC(SYSDATE) AND EstReg='A'";
         return escalarDouble(sql);
     }
 
     public int pedidosDeHoy() {
         String sql = "SELECT COUNT(*) FROM \"V1T_PEDIDO_CAB\" " +
-                     "WHERE PedFec::date = CURRENT_DATE AND EstReg='A'";
+                     "WHERE TRUNC(PedFec) = TRUNC(SYSDATE) AND EstReg='A'";
         return escalarInt(sql);
     }
 

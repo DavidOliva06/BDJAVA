@@ -16,7 +16,7 @@ public class GestionPedidoDAO {
     private static final String INS_CAB =
         "INSERT INTO \"V1T_PEDIDO_CAB\"" +
         "(FraCod,CliCod,CanPedCod,ModPedCod,EstPedCod,PedFec,PedDirEnt,PedCarDom,PedMonMin,PedTot,EstReg) " +
-        "VALUES(?,?,?,?,?,?,?,?,?,?,'A') RETURNING PedCod";
+        "VALUES(?,?,?,?,?,?,?,?,?,?,'A')";
 
     private static final String UPD_CAB =
         "UPDATE \"V1T_PEDIDO_CAB\" SET FraCod=?,CliCod=?,CanPedCod=?,ModPedCod=?,EstPedCod=?," +
@@ -34,9 +34,11 @@ public class GestionPedidoDAO {
             c.setAutoCommit(false);
 
             int pedCod;
-            try (PreparedStatement p = c.prepareStatement(INS_CAB)) {
+            // Oracle: recuperamos la PK IDENTITY generada vía getGeneratedKeys().
+            try (PreparedStatement p = c.prepareStatement(INS_CAB, new String[]{"PEDCOD"})) {
                 enlazarCab(p, cab);
-                try (ResultSet rs = p.executeQuery()) {
+                p.executeUpdate();
+                try (ResultSet rs = p.getGeneratedKeys()) {
                     if (!rs.next()) { c.rollback(); return -1; }
                     pedCod = rs.getInt(1);
                 }

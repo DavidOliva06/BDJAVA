@@ -31,7 +31,7 @@ public class ReporteDAO {
 
     // INVOCACIÓN DE PROCEDIMIENTO ALMACENADO: Uso de CallableStatement y parámetro OUT
     public double calcularVentasPorRango(Timestamp inicio, Timestamp fin) {
-        String sql = "CALL pa_generar_reporte_ventas(?, ?, ?)";
+        String sql = "{ call pa_generar_reporte_ventas(?, ?, ?) }";
         double total = 0.0;
         
         try (Connection con = ConexionDB.getConnection();

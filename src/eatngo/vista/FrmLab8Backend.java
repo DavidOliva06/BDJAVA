@@ -26,6 +26,8 @@ public class FrmLab8Backend extends JFrame {
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Vistas", crearPanelVistas());
+        tabs.addTab("Reportes", crearPanelReportes());
+        tabs.addTab("Consultas", crearPanelConsultas());
         tabs.addTab("Procedimientos", crearPanelProcedimientos());
         tabs.addTab("Triggers", crearPanelTriggers());
         add(tabs);
@@ -66,6 +68,64 @@ public class FrmLab8Backend extends JFrame {
         panel.add(sur, BorderLayout.SOUTH);
 
         SwingUtilities.invokeLater(btn::doClick); // carga inicial
+        return panel;
+    }
+
+    // ============================ REPORTES =========================
+    // 2 referenciales (estados, canales) + 2 fundamentales (clientes, consolidado).
+
+    private JComponent crearPanelReportes() {
+        JTabbedPane sub = new JTabbedPane(JTabbedPane.LEFT);
+        sub.addTab("R1. Estados (ref.)",       panelTablaVista(dao::reporteEstadosPedido));
+        sub.addTab("R2. Canales (ref.)",       panelTablaVista(dao::reporteCanalesPedido));
+        sub.addTab("R3. Clientes (fund.)",     panelTablaVista(dao::reporteClientes));
+        sub.addTab("R4. Consolidado (fund.)",  panelTablaVista(dao::reporteConsolidadoPedidos));
+        return sub;
+    }
+
+    // ============================ CONSULTAS ========================
+    // 2 referenciales (tipo artículo, modalidad) + 2 fundamentales (artículo, cliente-pedidos).
+
+    private JComponent crearPanelConsultas() {
+        JTabbedPane sub = new JTabbedPane(JTabbedPane.LEFT);
+        sub.addTab("C1. Tipo Artículo (ref.)",   panelConsulta("Descripción contiene:", dao::consultaTipoArticulo));
+        sub.addTab("C2. Modalidad (ref.)",       panelConsulta("Modalidad contiene:",   dao::consultaModalidadPedido));
+        sub.addTab("C3. Artículo (fund.)",       panelConsulta("Nombre contiene:",       dao::consultaArticulo));
+        sub.addTab("C4. Cliente-Pedidos (fund.)",panelConsulta("Cliente / documento:",   dao::consultaClientePedidos));
+        return sub;
+    }
+
+    /** Panel de consulta interactiva: caja de filtro + tabla que llama a la BD. */
+    private JPanel panelConsulta(String etiqueta, java.util.function.Function<String, ResultadoTabla> proveedor) {
+        JPanel panel = new JPanel(new BorderLayout(5, 5));
+        DefaultTableModel modelo = new DefaultTableModel() {
+            public boolean isCellEditable(int r, int c) { return false; }
+        };
+        JTable tabla = new JTable(modelo);
+        panel.add(new JScrollPane(tabla), BorderLayout.CENTER);
+
+        JPanel norte = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        norte.add(new JLabel(etiqueta));
+        JTextField txtFiltro = new JTextField(18);
+        norte.add(txtFiltro);
+        JButton btnBuscar = new JButton("Buscar");
+        norte.add(btnBuscar);
+        panel.add(norte, BorderLayout.NORTH);
+
+        JLabel lblInfo = new JLabel(" ");
+        panel.add(lblInfo, BorderLayout.SOUTH);
+
+        Runnable buscar = () -> {
+            ResultadoTabla r = proveedor.apply(txtFiltro.getText());
+            modelo.setColumnIdentifiers(r.columnas);
+            modelo.setRowCount(0);
+            for (Object[] fila : r.filas) modelo.addRow(fila);
+            lblInfo.setText("  " + r.filas.size() + " registro(s).");
+        };
+        btnBuscar.addActionListener(e -> buscar.run());
+        txtFiltro.addActionListener(e -> buscar.run()); // Enter también busca
+
+        SwingUtilities.invokeLater(buscar); // carga inicial (filtro vacío = todo)
         return panel;
     }
 
@@ -115,7 +175,17 @@ public class FrmLab8Backend extends JFrame {
         });
         p3.add(b3);
 
-        acciones.add(p1); acciones.add(p2); acciones.add(p3);
+        // Proc 4: pa_tablero_operativo (ejecuta varias vistas y emite informe)
+        JPanel p4 = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        p4.setBorder(new TitledBorder("Proc 4 - pa_tablero_operativo (ejecuta varias vistas / informe)"));
+        JButton b4 = new JButton("Generar tablero operativo");
+        b4.addActionListener(e -> {
+            log(consola, "Proc 4 -> Tablero operativo:");
+            for (String s : dao.ejecutarTableroOperativo()) log(consola, "   " + s);
+        });
+        p4.add(b4);
+
+        acciones.add(p1); acciones.add(p2); acciones.add(p3); acciones.add(p4);
 
         panel.add(acciones, BorderLayout.NORTH);
         panel.add(envolverConsola(consola), BorderLayout.CENTER);
@@ -168,24 +238,36 @@ public class FrmLab8Backend extends JFrame {
         });
         t2.add(bt2);
 
-        // Trigger 3: flujo logístico automatizado
+        // Trigger 3: validador de transiciones de estado (SIN DML)
         JPanel t3 = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        t3.setBorder(new TitledBorder("Trigger 3 - trg_flujo_pedido_logistica (AFTER UPDATE V1T_PEDIDO_CAB)"));
+        t3.setBorder(new TitledBorder("Trigger 3 - trg_validar_transicion_pedido (BEFORE UPDATE V1T_PEDIDO_CAB)"));
         t3.add(new JLabel("ID Pedido:"));
-        JTextField txtPed = new JTextField("1", 5);
+        JTextField txtPed = new JTextField("8", 5);
         t3.add(txtPed);
-        JButton bt3 = new JButton("Enviar a reparto (estado 3)");
+        t3.add(new JLabel("Nuevo estado:"));
+        String[] estados = {
+            "1 - Registrado", "2 - Preparando", "3 - En reparto",
+            "4 - Entregado", "5 - Cancelado"
+        };
+        JComboBox<String> cboEstado = new JComboBox<>(estados);
+        cboEstado.setSelectedIndex(1); // Preparando
+        t3.add(cboEstado);
+        JButton bt3 = new JButton("Validar transición");
         bt3.addActionListener(e -> {
             Integer ped = leerEntero(txtPed.getText());
             if (ped == null) { log(consola, "Trigger 3 -> Ingrese un ID de pedido válido."); return; }
-            log(consola, "Trigger 3 -> " + dao.demoTriggerLogistica(ped));
+            int nuevoEstado = cboEstado.getSelectedIndex() + 1; // 1..5
+            log(consola, "Trigger 3 -> Intentando pedido " + ped + " al estado " + nuevoEstado + "...");
+            for (String s : dao.demoValidarTransicion(ped, nuevoEstado).split("\n"))
+                log(consola, "   " + s);
         });
         t3.add(bt3);
 
         acciones.add(t1); acciones.add(t2); acciones.add(t3);
 
-        JLabel nota = new JLabel("<html><i>Los mensajes RAISE NOTICE emitidos por los triggers en PostgreSQL "
-                + "se capturan vía SQLWarning y se muestran abajo.</i></html>");
+        JLabel nota = new JLabel("<html><i>Ningún trigger inserta / modifica / elimina registros: solo validan "
+                + "(RAISE EXCEPTION) o comunican (RAISE NOTICE). Los NOTICE se capturan vía SQLWarning y se "
+                + "muestran abajo; una transición inválida se rechaza y el pedido no cambia.</i></html>");
         nota.setBorder(BorderFactory.createEmptyBorder(0, 10, 6, 10));
         acciones.add(nota);
 
